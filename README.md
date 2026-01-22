@@ -31,10 +31,11 @@ source venv/bin/activate  # Windows: venv\Scripts\activate
 # 2. 安装依赖
 pip install -r requirements.txt
 
-# 3. 配置数据库（需要先启动 MySQL）
-# 执行 schema.sql 初始化数据库
+# 3. 配置数据库
+# 需要先启动 MySQL 并创建数据库：
+# CREATE DATABASE weather_service DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-# 4. 运行迁移
+# 4. 运行数据库迁移（自动创建所有表和初始数据）
 python manage.py migrate
 
 # 5. 创建管理员账号
@@ -42,6 +43,10 @@ python manage.py createsuperuser
 
 # 6. 启动开发服务器
 python manage.py runserver 0.0.0.0:8000
+
+# 7. （可选）启动 Celery Worker 和 Beat
+celery -A config worker -l info
+celery -A config beat -l info
 ```
 
 ## Services
@@ -155,7 +160,7 @@ label-00315/
 ├── docs/
 │   └── project_design.md      # 项目设计文档
 ├── docker-compose.yml
-├── schema.sql                 # 数据库初始化脚本
+├── schema.sql                 # 数据库结构参考文档
 ├── .gitignore
 └── README.md
 ```

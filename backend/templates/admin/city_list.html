@@ -75,6 +75,8 @@
 
 {% block extra_js %}
 <script>
+var pendingDeleteCityId = null;
+
 function crawlCity(cityId) {
     showLoading();
     $.ajax({
@@ -99,55 +101,98 @@ function crawlCity(cityId) {
 }
 
 function deleteCity(cityId, cityName) {
-    // 创建确认对话框
-    var overlay = document.createElement('div');
-    overlay.className = 'modal-overlay';
-    overlay.innerHTML = `
-        <div class="modal-dialog">
-            <div class="modal-header">
-                <i class="bi bi-exclamation-triangle" style="color: var(--danger); font-size: 24px;"></i>
-                <h3>确认删除</h3>
-            </div>
-            <div class="modal-body">
-                <p>确定要删除城市 <strong>${cityName}</strong> 吗？</p>
-                <p style="color: var(--text-muted); font-size: 13px;">此操作不可恢复，相关天气数据也将被删除。</p>
-            </div>
-            <div class="modal-footer">
-                <button class="btn-admin btn-admin-ghost" onclick="closeModal()">取消</button>
-                <button class="btn-admin btn-admin-danger" onclick="confirmDeleteCity(${cityId})">确认删除</button>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(overlay);
-    setTimeout(function() { overlay.classList.add('show'); }, 10);
+    window.pendingDeleteCityId = cityId;
+    console.log('deleteCity called, cityId:', cityId);
+    
+    var existingModal = document.getElementById('deleteModal');
+    if (existingModal) existingModal.remove();
+    
+    var modalHtml = '<div class="modal-overlay" id="deleteModal">' +
+        '<div class="modal-dialog">' +
+        '<div class="modal-header">' +
+        '<i class="bi bi-exclamation-triangle"></i>' +
+        '<h3>确认删除</h3>' +
+        '</div>' +
+        '<div class="modal-body">' +
+        '<p>确定要删除城市 <strong>' + cityName + '</strong> 吗？</p>' +
+        '<p class="modal-hint">此操作不可恢复，相关天气数据也将被删除。</p>' +
+        '</div>' +
+        '<div class="modal-footer">' +
+        '<button type="button" class="btn-admin btn-admin-ghost" id="modalCancelBtn">取消</button>' +
+        '<button type="button" class="btn-admin btn-admin-danger" id="modalConfirmBtn">确认删除</button>' +
+        '</div>' +
+        '</div>' +
+        '</div>';
+    
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    
+    // 绑定事件
+    document.getElementById('modalCancelBtn').onclick = function() {
+        console.log('Cancel clicked');
+        closeDeleteModal();
+    };
+    
+    document.getElementById('modalConfirmBtn').onclick = function() {
+        console.log('Confirm clicked, cityId:', window.pendingDeleteCityId);
+        confirmDelete();
+    };
+    
+    document.getElementById('deleteModal').onclick = function(e) {
+        if (e.target.id === 'deleteModal') {
+            closeDeleteModal();
+        }
+    };
+    
+    setTimeout(function() { 
+        document.getElementById('deleteModal').classList.add('show');
+    }, 10);
 }
 
-function closeModal() {
-    var overlay = document.querySelector('.modal-overlay');
-    if (overlay) {
-        overlay.classList.remove('show');
-        setTimeout(function() { overlay.remove(); }, 300);
+function closeDeleteModal() {
+    var modal = document.getElementById('deleteModal');
+    if (modal) {
+        modal.classList.remove('show');
+        setTimeout(function() { 
+            modal.remove();
+        }, 300);
     }
+    window.pendingDeleteCityId = null;
 }
 
-function confirmDeleteCity(cityId) {
-    closeModal();
+function confirmDelete() {
+    var cityId = window.pendingDeleteCityId;
+    console.log('confirmDelete called, cityId:', cityId);
+    
+    if (!cityId) {
+        console.log('No cityId found');
+        return;
+    }
+    
+    var modal = document.getElementById('deleteModal');
+    if (modal) modal.remove();
+    
+    window.pendingDeleteCityId = null;
     showLoading();
+    
     $.ajax({
         url: '/admin/cities/' + cityId + '/delete/',
         method: 'POST',
         headers: { 'X-CSRFToken': '{{ csrf_token }}' },
-        success: function(res) {
+        success: function(response) {
+            console.log('Delete success:', response);
             hideLoading();
             showToast('删除成功', 'success');
             setTimeout(function() { location.reload(); }, 1000);
         },
-        error: function() {
+        error: function(xhr, status, error) {
+            console.log('Delete error:', status, error);
             hideLoading();
             showToast('删除失败', 'error');
         }
     });
 }
+
+// 点击遮罩层关闭 - 已在 deleteCity 中绑定
 </script>
 <style>
 .modal-overlay {
@@ -156,35 +201,69 @@ function confirmDeleteCity(cityId) {
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.8);
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 9999;
     opacity: 0;
     transition: opacity 0.3s ease;
+    backdrop-filter: blur(4px);
+    pointer-events: none;
 }
-.modal-overlay.show { opacity: 1; }
+.modal-overlay.show { 
+    opacity: 1; 
+    pointer-events: auto;
+}
 .modal-dialog {
-    background: var(--card-bg);
+    background: linear-gradient(145deg, #1a1f35 0%, #0d1117 100%);
     border-radius: 16px;
-    padding: 24px;
-    max-width: 400px;
+    padding: 28px;
+    max-width: 420px;
     width: 90%;
-    border: 1px solid var(--border-color);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    pointer-events: auto;
 }
 .modal-header {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-bottom: 16px;
+    margin-bottom: 20px;
+}
+.modal-header i {
+    color: #FF4757;
+    font-size: 28px;
 }
 .modal-header h3 {
     margin: 0;
-    color: var(--text-primary);
+    color: #fff;
+    font-size: 20px;
+    font-weight: 600;
 }
-.modal-body { margin-bottom: 24px; }
-.modal-body p { margin: 0 0 8px 0; color: var(--text-secondary); }
-.modal-footer { display: flex; gap: 12px; justify-content: flex-end; }
+.modal-body { margin-bottom: 28px; }
+.modal-body p { 
+    margin: 0 0 10px 0; 
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 15px;
+    line-height: 1.6;
+}
+.modal-body p strong {
+    color: #fff;
+}
+.modal-body .modal-hint {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 13px;
+    margin-bottom: 0;
+}
+.modal-footer { 
+    display: flex; 
+    gap: 12px; 
+    justify-content: flex-end; 
+}
+.modal-footer button {
+    pointer-events: auto;
+    cursor: pointer;
+}
 </style>
 {% endblock %}

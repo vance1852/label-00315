@@ -61,8 +61,8 @@ class WeatherCrawler:
         # 查找7天天气预报列表
         forecast_div = soup.find('ul', class_='t clearfix')
         if not forecast_div:
-            logger.warning('Could not find weather forecast div')
-            return self._generate_mock_data()
+            logger.error('Could not find weather forecast div in HTML')
+            raise Exception('页面解析失败：未找到天气预报数据')
         
         day_items = forecast_div.find_all('li')
         today = datetime.now().date()
@@ -119,8 +119,8 @@ class WeatherCrawler:
                 continue
         
         if not weather_list:
-            logger.warning('No weather data parsed, using mock data')
-            return self._generate_mock_data()
+            logger.error('No weather data parsed from HTML')
+            raise Exception('页面解析失败：未能提取天气数据')
         
         return weather_list
     
@@ -133,32 +133,3 @@ class WeatherCrawler:
         if match:
             return int(match.group(1))
         return None
-    
-    def _generate_mock_data(self):
-        """
-        生成模拟天气数据（当爬虫失败时使用）
-        实际生产环境应该抛出异常或返回空列表
-        """
-        import random
-        
-        today = datetime.now().date()
-        weather_types = ['晴', '多云', '阴', '小雨', '中雨', '阵雨', '雷阵雨']
-        wind_directions = ['东风', '西风', '南风', '北风', '东南风', '西北风']
-        wind_levels = ['<3级', '3-4级', '4-5级']
-        
-        weather_list = []
-        for i in range(7):
-            forecast_date = today + timedelta(days=i)
-            base_temp = 20 + random.randint(-10, 10)
-            
-            weather_list.append({
-                'date': forecast_date,
-                'weather': random.choice(weather_types),
-                'temp_high': base_temp + random.randint(3, 8),
-                'temp_low': base_temp - random.randint(3, 8),
-                'wind_direction': random.choice(wind_directions),
-                'wind_level': random.choice(wind_levels),
-            })
-        
-        logger.info('Generated mock weather data')
-        return weather_list

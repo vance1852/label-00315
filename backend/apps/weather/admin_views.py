@@ -3,6 +3,7 @@ Weather admin views for management backend.
 """
 import logging
 from django.shortcuts import render, redirect, get_object_or_404
+from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -125,9 +126,16 @@ def city_delete(request, city_id):
     city = get_object_or_404(City, id=city_id)
     city_name = city.name
     
+    # 检查是否是 AJAX 请求
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json'
+    
     if WeatherService.delete_city(city_id):
+        if is_ajax:
+            return JsonResponse({'success': True, 'message': f'城市 {city_name} 已删除'})
         messages.success(request, f'城市 {city_name} 已删除')
     else:
+        if is_ajax:
+            return JsonResponse({'success': False, 'message': '删除失败'}, status=400)
         messages.error(request, '删除失败')
     
     return redirect('admin_city_list')

@@ -1,4 +1,16 @@
--- 气温服务系统数据库初始化脚本
+-- ============================================================================
+-- 气温服务系统数据库 Schema 参考文档
+-- ============================================================================
+-- 注意：此文件仅作为数据库结构参考文档
+-- 实际数据库初始化由 Django Migrations 自动完成
+-- 
+-- Django 迁移文件位置：
+--   - backend/apps/users/migrations/
+--   - backend/apps/weather/migrations/
+--
+-- 运行迁移命令：python manage.py migrate
+-- ============================================================================
+
 -- Database: weather_service
 
 CREATE DATABASE IF NOT EXISTS weather_service DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
