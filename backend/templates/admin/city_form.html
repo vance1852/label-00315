@@ -1,0 +1,67 @@
+{% extends 'admin/base.html' %}
+
+{% block page_title %}{% if city %}编辑城市{% else %}添加城市{% endif %}{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'admin_city_list' %}" class="btn-admin btn-admin-ghost">
+    <i class="bi bi-arrow-left"></i>
+    返回列表
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="admin-card" style="max-width: 600px;">
+    <form method="post">
+        {% csrf_token %}
+        
+        <div class="admin-form-group">
+            <label class="admin-form-label">城市名称 <span style="color: #FF4757;">*</span></label>
+            <input type="text" name="name" class="admin-form-control" 
+                   value="{{ city.name|default:'' }}" placeholder="例如：北京" required>
+        </div>
+        
+        <div class="admin-form-group">
+            <label class="admin-form-label">城市编码 <span style="color: #FF4757;">*</span></label>
+            <input type="text" name="code" class="admin-form-control" 
+                   value="{{ city.code|default:'' }}" placeholder="例如：101010100" required>
+            <small style="color: var(--text-muted); font-size: 12px; margin-top: 6px; display: block;">
+                城市编码可从中国天气网获取，用于爬取天气数据
+            </small>
+        </div>
+        
+        <div class="admin-form-group">
+            <label class="admin-form-label">省份</label>
+            <input type="text" name="province" class="admin-form-control" 
+                   value="{{ city.province|default:'' }}" placeholder="例如：北京">
+        </div>
+        
+        <div class="admin-form-group">
+            <label class="admin-form-label">状态</label>
+            <div style="display: flex; gap: 24px; margin-top: 8px;">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="radio" name="is_active" value="1" 
+                           {% if city.is_active or not city %}checked{% endif %}
+                           style="width: 18px; height: 18px; accent-color: var(--primary);">
+                    <span>启用</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                    <input type="radio" name="is_active" value="0" 
+                           {% if city and not city.is_active %}checked{% endif %}
+                           style="width: 18px; height: 18px; accent-color: var(--primary);">
+                    <span>禁用</span>
+                </label>
+            </div>
+        </div>
+        
+        <div style="display: flex; gap: 12px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border);">
+            <button type="submit" class="btn-admin btn-admin-primary">
+                <i class="bi bi-check-lg"></i>
+                {% if city %}保存修改{% else %}添加城市{% endif %}
+            </button>
+            <a href="{% url 'admin_city_list' %}" class="btn-admin btn-admin-ghost">
+                取消
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

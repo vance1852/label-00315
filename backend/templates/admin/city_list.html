@@ -1,0 +1,190 @@
+{% extends 'admin/base.html' %}
+
+{% block page_title %}城市管理{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'admin_city_add' %}" class="btn-admin btn-admin-primary">
+    <i class="bi bi-plus-lg"></i>
+    添加城市
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="admin-card">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>城市名称</th>
+                <th>省份</th>
+                <th>城市编码</th>
+                <th>状态</th>
+                <th>创建时间</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for city in cities %}
+            <tr>
+                <td>{{ city.id }}</td>
+                <td style="color: var(--text-primary); font-weight: 500;">{{ city.name }}</td>
+                <td>{{ city.province|default:"-" }}</td>
+                <td><code style="background: rgba(255,255,255,0.05); padding: 4px 8px; border-radius: 4px;">{{ city.code }}</code></td>
+                <td>
+                    <span class="status-badge {% if city.is_active %}status-active{% else %}status-inactive{% endif %}">
+                        {% if city.is_active %}
+                        <i class="bi bi-check-circle"></i> 启用
+                        {% else %}
+                        <i class="bi bi-x-circle"></i> 禁用
+                        {% endif %}
+                    </span>
+                </td>
+                <td>{{ city.created_at|date:"Y-m-d H:i" }}</td>
+                <td>
+                    <div style="display: flex; gap: 8px;">
+                        <a href="{% url 'admin_city_edit' city.id %}" class="btn-admin btn-admin-ghost" title="编辑">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <form method="post" action="{% url 'admin_city_toggle' city.id %}" style="display: inline;">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-admin {% if city.is_active %}btn-admin-danger{% else %}btn-admin-success{% endif %}" title="{% if city.is_active %}禁用{% else %}启用{% endif %}">
+                                <i class="bi bi-{% if city.is_active %}pause{% else %}play{% endif %}"></i>
+                            </button>
+                        </form>
+                        <button class="btn-admin btn-admin-success" onclick="crawlCity({{ city.id }})" title="爬取天气">
+                            <i class="bi bi-cloud-download"></i>
+                        </button>
+                        <button class="btn-admin btn-admin-danger" onclick="deleteCity({{ city.id }}, '{{ city.name }}')" title="删除">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" style="text-align: center; padding: 60px; color: var(--text-muted);">
+                    <i class="bi bi-geo-alt" style="font-size: 48px; display: block; margin-bottom: 16px; opacity: 0.3;"></i>
+                    暂无城市数据
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function crawlCity(cityId) {
+    showLoading();
+    $.ajax({
+        url: '{% url "api_crawl_city" %}',
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+        data: JSON.stringify({ city_id: cityId }),
+        contentType: 'application/json',
+        success: function(res) {
+            hideLoading();
+            if (res.success) {
+                showToast('爬取成功', 'success');
+            } else {
+                showToast(res.message || '爬取失败', 'error');
+            }
+        },
+        error: function() {
+            hideLoading();
+            showToast('请求失败', 'error');
+        }
+    });
+}
+
+function deleteCity(cityId, cityName) {
+    // 创建确认对话框
+    var overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <i class="bi bi-exclamation-triangle" style="color: var(--danger); font-size: 24px;"></i>
+                <h3>确认删除</h3>
+            </div>
+            <div class="modal-body">
+                <p>确定要删除城市 <strong>${cityName}</strong> 吗？</p>
+                <p style="color: var(--text-muted); font-size: 13px;">此操作不可恢复，相关天气数据也将被删除。</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-admin btn-admin-ghost" onclick="closeModal()">取消</button>
+                <button class="btn-admin btn-admin-danger" onclick="confirmDeleteCity(${cityId})">确认删除</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+    setTimeout(function() { overlay.classList.add('show'); }, 10);
+}
+
+function closeModal() {
+    var overlay = document.querySelector('.modal-overlay');
+    if (overlay) {
+        overlay.classList.remove('show');
+        setTimeout(function() { overlay.remove(); }, 300);
+    }
+}
+
+function confirmDeleteCity(cityId) {
+    closeModal();
+    showLoading();
+    $.ajax({
+        url: '/admin/cities/' + cityId + '/delete/',
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+        success: function(res) {
+            hideLoading();
+            showToast('删除成功', 'success');
+            setTimeout(function() { location.reload(); }, 1000);
+        },
+        error: function() {
+            hideLoading();
+            showToast('删除失败', 'error');
+        }
+    });
+}
+</script>
+<style>
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+.modal-overlay.show { opacity: 1; }
+.modal-dialog {
+    background: var(--card-bg);
+    border-radius: 16px;
+    padding: 24px;
+    max-width: 400px;
+    width: 90%;
+    border: 1px solid var(--border-color);
+}
+.modal-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.modal-header h3 {
+    margin: 0;
+    color: var(--text-primary);
+}
+.modal-body { margin-bottom: 24px; }
+.modal-body p { margin: 0 0 8px 0; color: var(--text-secondary); }
+.modal-footer { display: flex; gap: 12px; justify-content: flex-end; }
+</style>
+{% endblock %}

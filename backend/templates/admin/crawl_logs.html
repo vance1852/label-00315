@@ -1,0 +1,152 @@
+{% extends 'admin/base.html' %}
+
+{% block page_title %}爬虫日志{% endblock %}
+
+{% block page_actions %}
+<button class="btn-admin btn-admin-primary" onclick="triggerCrawl()">
+    <i class="bi bi-arrow-repeat"></i>
+    立即爬取
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="admin-card">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>状态</th>
+                <th>成功数</th>
+                <th>失败数</th>
+                <th>开始时间</th>
+                <th>结束时间</th>
+                <th>耗时</th>
+                <th>错误信息</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td>{{ log.id }}</td>
+                <td>
+                    <span class="status-badge status-{{ log.status }}">
+                        {% if log.status == 'success' %}
+                        <i class="bi bi-check-circle"></i>
+                        {% elif log.status == 'failed' %}
+                        <i class="bi bi-x-circle"></i>
+                        {% else %}
+                        <i class="bi bi-arrow-repeat"></i>
+                        {% endif %}
+                        {{ log.get_status_display }}
+                    </span>
+                </td>
+                <td style="color: #00D4AA; font-weight: 500;">{{ log.success_count }}</td>
+                <td style="color: #FF4757; font-weight: 500;">{{ log.fail_count }}</td>
+                <td>{{ log.started_at|date:"Y-m-d H:i:s"|default:"-" }}</td>
+                <td>{{ log.finished_at|date:"Y-m-d H:i:s"|default:"-" }}</td>
+                <td>
+                    {% if log.started_at and log.finished_at %}
+                    {{ log.finished_at|timeuntil:log.started_at }}
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+                <td>
+                    {% if log.error_message %}
+                    <button class="btn-admin btn-admin-ghost" onclick="showError('{{ log.error_message|escapejs }}')" title="查看错误">
+                        <i class="bi bi-exclamation-triangle" style="color: #FFB800;"></i>
+                    </button>
+                    {% else %}
+                    <span style="color: var(--text-muted);">-</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="8" style="text-align: center; padding: 60px; color: var(--text-muted);">
+                    <i class="bi bi-robot" style="font-size: 48px; display: block; margin-bottom: 16px; opacity: 0.3;"></i>
+                    暂无爬虫记录
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if logs.has_other_pages %}
+<div class="pagination-wrapper">
+    <div class="pagination">
+        {% if logs.has_previous %}
+        <a href="?page={{ logs.previous_page_number }}" class="page-link">
+            <i class="bi bi-chevron-left"></i>
+        </a>
+        {% endif %}
+        
+        {% for num in logs.paginator.page_range %}
+        {% if logs.number == num %}
+        <span class="page-link active">{{ num }}</span>
+        {% elif num > logs.number|add:'-3' and num < logs.number|add:'3' %}
+        <a href="?page={{ num }}" class="page-link">{{ num }}</a>
+        {% endif %}
+        {% endfor %}
+        
+        {% if logs.has_next %}
+        <a href="?page={{ logs.next_page_number }}" class="page-link">
+            <i class="bi bi-chevron-right"></i>
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Error Modal -->
+<div class="modal fade" id="errorModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content" style="background: #1a1f35; border: 1px solid var(--border);">
+            <div class="modal-header" style="border-bottom: 1px solid var(--border);">
+                <h5 class="modal-title" style="color: var(--text-primary);">
+                    <i class="bi bi-exclamation-triangle me-2" style="color: #FFB800;"></i>
+                    错误信息
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <pre id="errorContent" style="background: rgba(255,255,255,0.05); padding: 16px; border-radius: 8px; color: #FF4757; white-space: pre-wrap; word-break: break-all; max-height: 400px; overflow-y: auto;"></pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function triggerCrawl() {
+    showLoading();
+    $.ajax({
+        url: '{% url "api_crawl_trigger" %}',
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+        success: function(res) {
+            hideLoading();
+            if (res.success) {
+                showToast('爬取完成：成功 ' + res.data.success_count + ' 个城市', 'success');
+                setTimeout(function() { location.reload(); }, 1500);
+            } else {
+                showToast(res.message || '操作失败', 'error');
+            }
+        },
+        error: function() {
+            hideLoading();
+            showToast('请求失败', 'error');
+        }
+    });
+}
+
+function showError(message) {
+    var modal = document.getElementById('errorModal');
+    document.getElementById('errorContent').textContent = message;
+    new bootstrap.Modal(modal).show();
+}
+</script>
+{% endblock %}

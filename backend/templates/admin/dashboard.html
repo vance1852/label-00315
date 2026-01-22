@@ -1,0 +1,241 @@
+{% extends 'admin/base.html' %}
+
+{% block page_title %}仪表盘{% endblock %}
+
+{% block page_actions %}
+<button class="btn-admin btn-admin-primary" onclick="triggerCrawl()">
+    <i class="bi bi-arrow-repeat"></i>
+    立即爬取
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Stats Grid -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-icon blue">
+            <i class="bi bi-geo-alt"></i>
+        </div>
+        <div class="stat-value">{{ stats.city_count }}</div>
+        <div class="stat-label">城市数量</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon green">
+            <i class="bi bi-cloud-sun"></i>
+        </div>
+        <div class="stat-value">{{ stats.weather_count }}</div>
+        <div class="stat-label">天气记录</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon orange">
+            <i class="bi bi-search"></i>
+        </div>
+        <div class="stat-value">{{ stats.query_count }}</div>
+        <div class="stat-label">查询次数</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon purple">
+            <i class="bi bi-robot"></i>
+        </div>
+        <div class="stat-value">{{ stats.crawl_count }}</div>
+        <div class="stat-label">爬取次数</div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+    <!-- Recent Queries -->
+    <div class="admin-card">
+        <div class="admin-card-header">
+            <h3 class="admin-card-title">
+                <i class="bi bi-clock-history me-2" style="color: var(--primary);"></i>
+                最近查询
+            </h3>
+            <a href="{% url 'admin_query_logs' %}" class="btn-admin btn-admin-ghost">
+                查看全部
+            </a>
+        </div>
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>城市</th>
+                    <th>查询日期</th>
+                    <th>时间</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in recent_queries %}
+                <tr>
+                    <td style="color: var(--text-primary);">{{ log.city.name }}</td>
+                    <td>{{ log.query_date|date:"Y-m-d" }}</td>
+                    <td>{{ log.created_at|date:"H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                        暂无查询记录
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Recent Crawls -->
+    <div class="admin-card">
+        <div class="admin-card-header">
+            <h3 class="admin-card-title">
+                <i class="bi bi-robot me-2" style="color: var(--accent);"></i>
+                爬虫记录
+            </h3>
+            <a href="{% url 'admin_crawl_logs' %}" class="btn-admin btn-admin-ghost">
+                查看全部
+            </a>
+        </div>
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>状态</th>
+                    <th>成功/失败</th>
+                    <th>时间</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in recent_crawls %}
+                <tr>
+                    <td>
+                        <span class="status-badge status-{{ log.status }}">
+                            {% if log.status == 'success' %}
+                            <i class="bi bi-check-circle"></i>
+                            {% elif log.status == 'failed' %}
+                            <i class="bi bi-x-circle"></i>
+                            {% else %}
+                            <i class="bi bi-arrow-repeat"></i>
+                            {% endif %}
+                            {{ log.get_status_display }}
+                        </span>
+                    </td>
+                    <td>
+                        <span style="color: #00D4AA;">{{ log.success_count }}</span>
+                        /
+                        <span style="color: #FF4757;">{{ log.fail_count }}</span>
+                    </td>
+                    <td>{{ log.started_at|date:"m-d H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                        暂无爬虫记录
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- City List -->
+<div class="admin-card" style="margin-top: 24px;">
+    <div class="admin-card-header">
+        <h3 class="admin-card-title">
+            <i class="bi bi-geo-alt me-2" style="color: var(--primary);"></i>
+            城市列表
+        </h3>
+        <a href="{% url 'admin_city_add' %}" class="btn-admin btn-admin-primary">
+            <i class="bi bi-plus-lg"></i>
+            添加城市
+        </a>
+    </div>
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>城市名称</th>
+                <th>省份</th>
+                <th>城市编码</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for city in cities %}
+            <tr>
+                <td style="color: var(--text-primary); font-weight: 500;">{{ city.name }}</td>
+                <td>{{ city.province|default:"-" }}</td>
+                <td><code style="background: rgba(255,255,255,0.05); padding: 4px 8px; border-radius: 4px;">{{ city.code }}</code></td>
+                <td>
+                    <span class="status-badge {% if city.is_active %}status-active{% else %}status-inactive{% endif %}">
+                        {% if city.is_active %}
+                        <i class="bi bi-check-circle"></i> 启用
+                        {% else %}
+                        <i class="bi bi-x-circle"></i> 禁用
+                        {% endif %}
+                    </span>
+                </td>
+                <td>
+                    <a href="{% url 'admin_city_edit' city.id %}" class="btn-admin btn-admin-ghost" style="padding: 6px 10px;">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                    <button class="btn-admin btn-admin-success" style="padding: 6px 10px;" onclick="crawlCity({{ city.id }})">
+                        <i class="bi bi-cloud-download"></i>
+                    </button>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                    暂无城市数据
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function triggerCrawl() {
+    showLoading();
+    $.ajax({
+        url: '{% url "api_crawl_trigger" %}',
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+        success: function(res) {
+            hideLoading();
+            if (res.success) {
+                showToast('爬取完成：成功 ' + res.data.success_count + ' 个城市', 'success');
+                setTimeout(function() { location.reload(); }, 1500);
+            } else {
+                showToast(res.message || '操作失败', 'error');
+            }
+        },
+        error: function() {
+            hideLoading();
+            showToast('请求失败', 'error');
+        }
+    });
+}
+
+function crawlCity(cityId) {
+    showLoading();
+    $.ajax({
+        url: '{% url "api_crawl_city" %}',
+        method: 'POST',
+        headers: { 'X-CSRFToken': '{{ csrf_token }}' },
+        data: JSON.stringify({ city_id: cityId }),
+        contentType: 'application/json',
+        success: function(res) {
+            hideLoading();
+            if (res.success) {
+                showToast('爬取成功', 'success');
+            } else {
+                showToast(res.message || '爬取失败', 'error');
+            }
+        },
+        error: function() {
+            hideLoading();
+            showToast('请求失败', 'error');
+        }
+    });
+}
+</script>
+{% endblock %}
