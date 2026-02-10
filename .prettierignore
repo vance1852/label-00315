@@ -1,0 +1,8 @@
+# Django templates
+backend/templates/**/*.html
+
+# Python files
+*.py
+
+# Other
+*.md
