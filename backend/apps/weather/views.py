@@ -15,3 +15,12 @@ def index(request):
     
     cities = WeatherService.get_active_cities()
     return render(request, 'weather/index.html', {'cities': cities})
+
+
+@require_http_methods(['GET'])
+def compare(request):
+    """多城市对比页面"""
+    from .services import WeatherService
+    
+    cities = WeatherService.get_active_cities()
+    return render(request, 'weather/compare.html', {'cities': cities})

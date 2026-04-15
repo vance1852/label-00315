@@ -127,17 +127,23 @@ class WeatherService:
     @staticmethod
     def log_query(city_id, query_date, request):
         """记录查询日志"""
-        user = request.user if request.user.is_authenticated else None
-        ip_address = request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
-        if not ip_address:
-            ip_address = request.META.get('REMOTE_ADDR', '')
+        user = None
+        ip_address = ''
+        user_agent = ''
+        
+        if request:
+            user = request.user if request.user.is_authenticated else None
+            ip_address = request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
+            if not ip_address:
+                ip_address = request.META.get('REMOTE_ADDR', '')
+            user_agent = request.META.get('HTTP_USER_AGENT', '')[:500]
         
         QueryLog.objects.create(
             user=user,
             city_id=city_id,
             query_date=query_date,
             ip_address=ip_address,
-            user_agent=request.META.get('HTTP_USER_AGENT', '')[:500]
+            user_agent=user_agent
         )
     
     @staticmethod
@@ -149,6 +155,80 @@ class WeatherService:
     def get_crawl_logs(page=1, page_size=20):
         """获取爬虫日志"""
         return CrawlLog.objects.all()
+    
+    @staticmethod
+    def get_weather_compare(city_ids, start_date=None, end_date=None):
+        """获取多城市天气对比数据"""
+        from django.db.models import Q
+        
+        if not start_date:
+            start_date = date.today()
+        if not end_date:
+            end_date = start_date + timedelta(days=6)
+        
+        weather_data = WeatherData.objects.select_related('city').filter(
+            city_id__in=city_ids,
+            forecast_date__gte=start_date,
+            forecast_date__lte=end_date
+        ).order_by('city_id', 'forecast_date')
+        
+        dates = []
+        current = start_date
+        while current <= end_date:
+            dates.append(current.strftime('%Y-%m-%d'))
+            current += timedelta(days=1)
+        
+        result = {}
+        for city_id in city_ids:
+            result[city_id] = {
+                'city': None,
+                'weather_list': []
+            }
+        
+        for wd in weather_data:
+            if result[wd.city_id]['city'] is None:
+                result[wd.city_id]['city'] = wd.city.to_dict()
+            result[wd.city_id]['weather_list'].append(wd.to_dict())
+        
+        cities_data = []
+        for city_id in city_ids:
+            city_data = result[city_id]
+            if city_data['city'] is not None:
+                weather_dict = {w['forecast_date']: w for w in city_data['weather_list']}
+                ordered_weather = []
+                for d in dates:
+                    ordered_weather.append(weather_dict.get(d, {
+                        'forecast_date': d,
+                        'temp_high': None,
+                        'temp_low': None,
+                        'weather_desc': None,
+                        'wind_direction': None,
+                        'wind_level': None
+                    }))
+                city_data['weather_list'] = ordered_weather
+                cities_data.append(city_data)
+        
+        return {
+            'dates': dates,
+            'cities': cities_data
+        }
+    
+    @staticmethod
+    def get_top_cities(limit=5):
+        """获取热门查询城市 TOP N"""
+        from django.db.models import Count
+        
+        return QueryLog.objects.values(
+            'city_id', 'city__name'
+        ).annotate(
+            query_count=Count('id')
+        ).order_by('-query_count')[:limit]
+    
+    @staticmethod
+    def log_compare_query(city_ids, request):
+        """记录多城市对比查询日志"""
+        for city_id in city_ids:
+            WeatherService.log_query(city_id, date.today(), request)
 
 
 class CrawlerService:
