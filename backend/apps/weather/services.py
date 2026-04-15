@@ -149,6 +149,40 @@ class WeatherService:
     def get_crawl_logs(page=1, page_size=20):
         """获取爬虫日志"""
         return CrawlLog.objects.all()
+    
+    @staticmethod
+    def get_multi_city_weather(city_ids, start_date=None, end_date=None):
+        """获取多城市天气数据用于对比"""
+        if not start_date:
+            start_date = date.today()
+        if not end_date:
+            end_date = start_date + timedelta(days=6)
+        
+        weather_data = WeatherData.objects.select_related('city').filter(
+            city_id__in=city_ids,
+            forecast_date__gte=start_date,
+            forecast_date__lte=end_date
+        ).order_by('city_id', 'forecast_date')
+        
+        result = {}
+        for w in weather_data:
+            city_id = w.city_id
+            if city_id not in result:
+                result[city_id] = {
+                    'city': w.city.to_dict(),
+                    'weather_list': []
+                }
+            result[city_id]['weather_list'].append(w.to_dict())
+        
+        return list(result.values())
+    
+    @staticmethod
+    def get_top_cities(limit=5):
+        """获取热门查询城市TOP N"""
+        from django.db.models import Count
+        return QueryLog.objects.values('city_id', 'city__name') \
+            .annotate(query_count=Count('id')) \
+            .order_by('-query_count')[:limit]
 
 
 class CrawlerService:

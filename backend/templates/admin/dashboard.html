@@ -42,7 +42,7 @@
     </div>
 </div>
 
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px;">
     <!-- Recent Queries -->
     <div class="admin-card">
         <div class="admin-card-header">
@@ -125,6 +125,50 @@
                 <tr>
                     <td colspan="3" style="text-align: center; padding: 40px; color: var(--text-muted);">
                         暂无爬虫记录
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Top Cities -->
+    <div class="admin-card">
+        <div class="admin-card-header">
+            <h3 class="admin-card-title">
+                <i class="bi bi-trophy me-2" style="color: #FFD700;"></i>
+                热门查询城市 TOP5
+            </h3>
+        </div>
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>排名</th>
+                    <th>城市</th>
+                    <th>查询次数</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for city in top_cities %}
+                <tr>
+                    <td>
+                        {% if forloop.counter == 1 %}
+                        <span style="color: #FFD700; font-weight: 600;">🥇</span>
+                        {% elif forloop.counter == 2 %}
+                        <span style="color: #C0C0C0; font-weight: 600;">🥈</span>
+                        {% elif forloop.counter == 3 %}
+                        <span style="color: #CD7F32; font-weight: 600;">🥉</span>
+                        {% else %}
+                        <span style="color: var(--text-muted);">{{ forloop.counter }}</span>
+                        {% endif %}
+                    </td>
+                    <td style="color: var(--text-primary);">{{ city.city__name }}</td>
+                    <td><span class="badge" style="background: var(--primary);">{{ city.query_count }}</span></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                        暂无查询数据
                     </td>
                 </tr>
                 {% endfor %}

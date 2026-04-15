@@ -2,7 +2,7 @@
 Weather API views for AJAX requests.
 """
 import logging
-from datetime import date
+from datetime import date, timedelta
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import csrf_exempt
 
@@ -160,3 +160,60 @@ def crawl_city(request):
     except Exception as e:
         logger.error(f'Crawl city error: {e}')
         return ApiResponse.error(f'爬取失败: {str(e)}')
+
+
+@require_http_methods(['GET'])
+def get_weather_compare(request):
+    """
+    多城市天气对比 API
+    
+    Query params:
+        city_ids: 城市ID列表，逗号分隔 (必填，2-5个城市)
+        start_date: 开始日期 YYYY-MM-DD (可选，默认今天)
+        end_date: 结束日期 YYYY-MM-DD (可选，默认开始日期+6天)
+    """
+    try:
+        city_ids_str = request.GET.get('city_ids', '')
+        if not city_ids_str:
+            return ApiResponse.error('请选择至少2个城市')
+        
+        city_ids = [int(cid.strip()) for cid in city_ids_str.split(',') if cid.strip()]
+        if len(city_ids) < 2:
+            return ApiResponse.error('请选择至少2个城市进行对比')
+        if len(city_ids) > 5:
+            return ApiResponse.error('最多只能选择5个城市进行对比')
+        
+        start_date = validate_date(request.GET.get('start_date'), '开始日期')
+        end_date = validate_date(request.GET.get('end_date'), '结束日期')
+        
+        if start_date and end_date and start_date > end_date:
+            return ApiResponse.error('开始日期不能晚于结束日期')
+        
+        valid_cities = []
+        for city_id in city_ids:
+            city = WeatherService.get_city_by_id(city_id)
+            if not city:
+                return ApiResponse.error(f'城市ID {city_id} 不存在')
+            if not city.is_active:
+                return ApiResponse.error(f'{city.name} 暂不支持查询')
+            valid_cities.append(city)
+        
+        weather_data = WeatherService.get_multi_city_weather(city_ids, start_date, end_date)
+        
+        for city_id in city_ids:
+            WeatherService.log_query(city_id, start_date or date.today(), request)
+        
+        return ApiResponse.success({
+            'cities': [city.to_dict() for city in valid_cities],
+            'weather_data': weather_data,
+            'start_date': (start_date or date.today()).strftime('%Y-%m-%d'),
+            'end_date': (end_date or (start_date or date.today()) + timedelta(days=6)).strftime('%Y-%m-%d')
+        })
+        
+    except ValidationError as e:
+        return ApiResponse.error(e.message)
+    except ValueError:
+        return ApiResponse.error('城市ID格式错误')
+    except Exception as e:
+        logger.error(f'Get weather compare error: {e}')
+        return ApiResponse.error('查询失败，请稍后重试')
