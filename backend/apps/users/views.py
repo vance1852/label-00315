@@ -80,6 +80,10 @@ def admin_dashboard(request):
     today = timezone.now().date()
     week_ago = today - timedelta(days=7)
     
+    top_cities = QueryLog.objects.values('city_id', 'city__name') \
+        .annotate(query_count=Count('id')) \
+        .order_by('-query_count')[:5]
+    
     context = {
         'stats': {
             'city_count': City.objects.filter(is_active=True).count(),
@@ -90,6 +94,7 @@ def admin_dashboard(request):
         'recent_queries': QueryLog.objects.select_related('city').order_by('-created_at')[:5],
         'recent_crawls': CrawlLog.objects.order_by('-created_at')[:5],
         'cities': City.objects.all().order_by('name')[:10],
+        'top_cities': top_cities,
     }
     
     return render(request, 'admin/dashboard.html', context)

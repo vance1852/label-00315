@@ -1,0 +1,751 @@
+{% extends 'base.html' %}
+{% block title %}多城市天气对比 - WeatherNow{% endblock %}
+{% block extra_css %}
+<style>
+  .app-wrapper {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-container {
+    flex: 1;
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  .app-header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .app-title {
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #ffffff 0%, rgba(255, 255, 255, 0.85) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+
+  .app-subtitle {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 14px;
+  }
+
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #4d94ff;
+    text-decoration: none;
+    font-size: 14px;
+    margin-bottom: 20px;
+    transition: all 0.3s ease;
+  }
+
+  .back-link:hover {
+    color: #0066ff;
+  }
+
+  .selection-section {
+    padding: 28px 32px;
+    margin-bottom: 24px;
+  }
+
+  .selection-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 140px;
+    gap: 20px;
+    align-items: end;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .form-label {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .custom-select-wrapper {
+    position: relative;
+  }
+
+  .custom-select {
+    width: 100%;
+    padding: 14px 52px 14px 18px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    color: #fff;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23ffffff' fill-opacity='0.6' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 18px center;
+  }
+
+  .custom-select:focus {
+    outline: none;
+    border-color: #0066ff;
+    background-color: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.2);
+  }
+
+  .custom-select option {
+    background-color: #1e2433;
+    color: #e0e0e0;
+    padding: 14px 18px;
+    font-size: 14px;
+  }
+
+  .custom-date {
+    width: 100%;
+    padding: 14px 18px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    color: #fff;
+    font-size: 15px;
+    transition: all 0.3s ease;
+  }
+
+  .custom-date:focus {
+    outline: none;
+    border-color: #0066ff;
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 0 3px rgba(0, 102, 255, 0.2);
+  }
+
+  .custom-date::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    cursor: pointer;
+  }
+
+  .compare-btn {
+    height: 50px;
+    background: linear-gradient(135deg, #0066ff 0%, #0052cc 100%);
+    border: none;
+    border-radius: 12px;
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(0, 102, 255, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .compare-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 102, 255, 0.45);
+  }
+
+  .selected-cities {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .city-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: rgba(0, 102, 255, 0.15);
+    border: 1px solid rgba(0, 102, 255, 0.3);
+    border-radius: 20px;
+    font-size: 13px;
+    color: #fff;
+  }
+
+  .city-tag .remove-btn {
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-size: 12px;
+  }
+
+  .city-tag .remove-btn:hover {
+    background: rgba(255, 71, 87, 0.3);
+  }
+
+  .city-tag-count {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.5);
+    margin-left: auto;
+  }
+
+  .chart-section {
+    padding: 28px 32px;
+    margin-bottom: 24px;
+    display: none;
+  }
+
+  .chart-section.show {
+    display: block;
+  }
+
+  .section-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-title i {
+    color: #0066ff;
+  }
+
+  #compareChart {
+    width: 100%;
+    height: 450px;
+  }
+
+  .chart-legend {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .legend-line {
+    width: 24px;
+    height: 2px;
+  }
+
+  .legend-line.solid {
+    border-top: 2px solid;
+  }
+
+  .legend-line.dashed {
+    border-top: 2px dashed;
+    opacity: 0.6;
+  }
+
+  .table-section {
+    padding: 28px 32px;
+    display: none;
+  }
+
+  .table-section.show {
+    display: block;
+  }
+
+  .data-table-wrapper {
+    overflow-x: auto;
+  }
+
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .data-table th {
+    background: rgba(0, 102, 255, 0.15);
+    padding: 14px 16px;
+    text-align: center;
+    font-weight: 600;
+    font-size: 13px;
+    color: #fff;
+    border-bottom: 2px solid rgba(0, 102, 255, 0.3);
+    white-space: nowrap;
+  }
+
+  .data-table td {
+    padding: 12px 16px;
+    text-align: center;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.85);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .data-table tr:hover td {
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .data-table .city-name {
+    font-weight: 600;
+    color: #fff;
+    text-align: left;
+  }
+
+  .data-table .temp-high {
+    color: #ff6b6b;
+    font-weight: 600;
+  }
+
+  .data-table .temp-low {
+    color: #4dabf7;
+    font-weight: 600;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 70px 24px;
+  }
+
+  .empty-icon {
+    font-size: 56px;
+    margin-bottom: 20px;
+    opacity: 0.35;
+  }
+
+  .empty-title {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  .empty-desc {
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 14px;
+  }
+
+  .app-footer {
+    text-align: center;
+    padding: 32px 24px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 12px;
+    margin-top: auto;
+  }
+
+  @media (max-width: 1200px) {
+    .selection-grid {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+    .compare-btn {
+      grid-column: span 3;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .app-container {
+      padding: 30px 16px;
+    }
+    .selection-section,
+    .chart-section,
+    .table-section {
+      padding: 20px;
+    }
+    .selection-grid {
+      grid-template-columns: 1fr;
+    }
+    .compare-btn {
+      grid-column: span 1;
+    }
+    #compareChart {
+      height: 350px;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="app-wrapper">
+  <div class="app-container">
+    <a href="{% url 'index' %}" class="back-link">
+      <i class="bi bi-arrow-left"></i>
+      <span>返回首页</span>
+    </a>
+
+    <header class="app-header">
+      <h1 class="app-title">多城市天气对比</h1>
+      <p class="app-subtitle">选择 2-5 个城市，查看气温对比趋势</p>
+    </header>
+
+    <section class="selection-section glass-card">
+      <form id="compareForm">
+        <div class="selection-grid">
+          <div class="form-group">
+            <label class="form-label">选择城市（点击添加）</label>
+            <div class="custom-select-wrapper">
+              <select class="custom-select" id="citySelect">
+                <option value="">请选择城市</option>
+                {% for city in cities %}
+                <option value="{{ city.id }}">{{ city.name }}{% if city.province %} · {{ city.province }}{% endif %}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">开始日期</label>
+            <input type="date" class="custom-date" id="startDate" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">结束日期</label>
+            <input type="date" class="custom-date" id="endDate" />
+          </div>
+          <div class="form-group">
+            <button type="submit" class="compare-btn">
+              <i class="bi bi-graph-up"></i>
+              <span>开始对比</span>
+            </button>
+          </div>
+        </div>
+        <div class="selected-cities" id="selectedCities">
+          <span class="city-tag-count">已选择 <span id="selectedCount">0</span>/5 个城市</span>
+        </div>
+      </form>
+    </section>
+
+    <section class="chart-section glass-card" id="chartSection">
+      <h3 class="section-title">
+        <i class="bi bi-bar-chart-line"></i>
+        气温趋势对比图
+      </h3>
+      <div id="compareChart"></div>
+      <div class="chart-legend">
+        <div class="legend-item">
+          <div class="legend-line solid" style="border-color: #ff6b6b;"></div>
+          <span>最高温</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-line dashed" style="border-color: #4dabf7;"></div>
+          <span>最低温</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="table-section glass-card" id="tableSection">
+      <h3 class="section-title">
+        <i class="bi bi-table"></i>
+        详细数据对比表
+      </h3>
+      <div class="data-table-wrapper">
+        <table class="data-table" id="dataTable">
+          <thead>
+            <tr>
+              <th>城市</th>
+              <th>日期</th>
+              <th>最高温</th>
+              <th>最低温</th>
+              <th>天气</th>
+              <th>风向</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="empty-state glass-card" id="emptyState">
+      <div class="empty-icon">📊</div>
+      <h3 class="empty-title">选择城市开始对比</h3>
+      <p class="empty-desc">请选择 2-5 个城市，设置日期范围后开始对比</p>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <p>© 2024 WeatherNow · 气温服务系统</p>
+  </footer>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script>
+  var selectedCityIds = [];
+  var selectedCityNames = {};
+  var chartInstance = null;
+
+  var cityColors = [
+    '#0066ff', '#ff6b6b', '#00d4aa', '#ffb800', '#a855f7'
+  ];
+
+  $(document).ready(function () {
+    var today = new Date();
+    var nextWeek = new Date(today);
+    nextWeek.setDate(nextWeek.getDate() + 6);
+
+    $('#startDate').val(today.toISOString().split('T')[0]);
+    $('#endDate').val(nextWeek.toISOString().split('T')[0]);
+
+    $('#citySelect').on('change', function () {
+      var cityId = $(this).val();
+      var cityName = $(this).find('option:selected').text();
+
+      if (cityId && !selectedCityIds.includes(parseInt(cityId))) {
+        if (selectedCityIds.length >= 5) {
+          showToast('最多只能选择5个城市', 'warning');
+          $(this).val('');
+          return;
+        }
+
+        selectedCityIds.push(parseInt(cityId));
+        selectedCityNames[cityId] = cityName;
+        renderSelectedCities();
+      }
+
+      $(this).val('');
+    });
+
+    $('#compareForm').on('submit', function (e) {
+      e.preventDefault();
+
+      if (selectedCityIds.length < 2) {
+        showToast('请至少选择2个城市进行对比', 'warning');
+        return;
+      }
+
+      var startDate = $('#startDate').val();
+      var endDate = $('#endDate').val();
+
+      if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
+        showToast('开始日期不能晚于结束日期', 'warning');
+        return;
+      }
+
+      queryCompareData(startDate, endDate);
+    });
+  });
+
+  function renderSelectedCities() {
+    var $container = $('#selectedCities');
+    $container.find('.city-tag').remove();
+
+    selectedCityIds.forEach(function (cityId, index) {
+      var color = cityColors[index];
+      var tagHtml = '<div class="city-tag" style="border-color: ' + color + '; background: ' + color + '20;">' +
+        '<span>' + selectedCityNames[cityId] + '</span>' +
+        '<span class="remove-btn" data-id="' + cityId + '"><i class="bi bi-x"></i></span>' +
+        '</div>';
+      $container.prepend(tagHtml);
+    });
+
+    $('#selectedCount').text(selectedCityIds.length);
+
+    $('.remove-btn').on('click', function () {
+      var cityId = parseInt($(this).data('id'));
+      selectedCityIds = selectedCityIds.filter(function (id) {
+        return id !== cityId;
+      });
+      delete selectedCityNames[cityId];
+      renderSelectedCities();
+    });
+  }
+
+  function queryCompareData(startDate, endDate) {
+    showLoading();
+
+    $.ajax({
+      url: '/api/weather/compare/',
+      method: 'GET',
+      data: {
+        city_ids: selectedCityIds.join(','),
+        start_date: startDate,
+        end_date: endDate
+      },
+      success: function (res) {
+        hideLoading();
+
+        if (res.success) {
+          $('#emptyState').hide();
+          $('#chartSection').addClass('show');
+          $('#tableSection').addClass('show');
+
+          renderChart(res.data);
+          renderTable(res.data);
+
+          showToast('对比数据加载成功', 'success');
+        } else {
+          showToast(res.data && res.data.message ? res.data.message : '查询失败', 'error');
+        }
+      },
+      error: function () {
+        hideLoading();
+        showToast('查询失败，请稍后重试', 'error');
+      }
+    });
+  }
+
+  function renderChart(data) {
+    if (!chartInstance) {
+      chartInstance = echarts.init(document.getElementById('compareChart'));
+      window.addEventListener('resize', function () {
+        chartInstance.resize();
+      });
+    }
+
+    var weatherData = data.weather_data;
+    var dates = [];
+    var series = [];
+
+    if (weatherData.length > 0 && weatherData[0].weather_list.length > 0) {
+      weatherData[0].weather_list.forEach(function (w) {
+        dates.push(w.forecast_date.slice(5));
+      });
+    }
+
+    weatherData.forEach(function (cityData, index) {
+      var color = cityColors[index % cityColors.length];
+      var cityName = cityData.city.name;
+
+      series.push({
+        name: cityName + ' 最高温',
+        type: 'line',
+        data: cityData.weather_list.map(function (w) {
+          return w.temp_high || null;
+        }),
+        smooth: true,
+        lineStyle: {
+          color: color,
+          width: 3
+        },
+        itemStyle: {
+          color: color
+        },
+        symbol: 'circle',
+        symbolSize: 8
+      });
+
+      series.push({
+        name: cityName + ' 最低温',
+        type: 'line',
+        data: cityData.weather_list.map(function (w) {
+          return w.temp_low || null;
+        }),
+        smooth: true,
+        lineStyle: {
+          color: color,
+          width: 2,
+          type: 'dashed',
+          opacity: 0.6
+        },
+        itemStyle: {
+          color: color
+        },
+        symbol: 'circle',
+        symbolSize: 6
+      });
+    });
+
+    var option = {
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(30, 36, 51, 0.95)',
+        borderColor: 'rgba(255, 255, 255, 0.1)',
+        textStyle: {
+          color: '#fff'
+        }
+      },
+      legend: {
+        data: series.map(function (s) {
+          return s.name;
+        }),
+        textStyle: {
+          color: 'rgba(255, 255, 255, 0.7)'
+        },
+        top: 10
+      },
+      grid: {
+        left: '3%',
+        right: '4%',
+        bottom: '3%',
+        top: '80px',
+        containLabel: true
+      },
+      xAxis: {
+        type: 'category',
+        boundaryGap: false,
+        data: dates,
+        axisLine: {
+          lineStyle: {
+            color: 'rgba(255, 255, 255, 0.2)'
+          }
+        },
+        axisLabel: {
+          color: 'rgba(255, 255, 255, 0.7)'
+        },
+        splitLine: {
+          show: false
+        }
+      },
+      yAxis: {
+        type: 'value',
+        name: '温度 (°C)',
+        nameTextStyle: {
+          color: 'rgba(255, 255, 255, 0.7)'
+        },
+        axisLine: {
+          show: false
+        },
+        axisLabel: {
+          color: 'rgba(255, 255, 255, 0.7)',
+          formatter: '{value}°'
+        },
+        splitLine: {
+          lineStyle: {
+            color: 'rgba(255, 255, 255, 0.06)'
+          }
+        }
+      },
+      series: series
+    };
+
+    chartInstance.setOption(option, true);
+  }
+
+  function renderTable(data) {
+    var $tbody = $('#tableBody');
+    $tbody.empty();
+
+    data.weather_data.forEach(function (cityData) {
+      var cityName = cityData.city.name;
+      var weatherList = cityData.weather_list;
+
+      weatherList.forEach(function (w, index) {
+        var rowHtml = '<tr>' +
+          (index === 0 ? '<td class="city-name" rowspan="' + weatherList.length + '">' + cityName + '</td>' : '') +
+          '<td>' + w.forecast_date + '</td>' +
+          '<td class="temp-high">' + (w.temp_high || '--') + '°C</td>' +
+          '<td class="temp-low">' + (w.temp_low || '--') + '°C</td>' +
+          '<td>' + (w.weather_desc || '--') + '</td>' +
+          '<td>' + (w.wind_direction || '--') + (w.wind_level ? ' ' + w.wind_level : '') + '</td>' +
+          '</tr>';
+        $tbody.append(rowHtml);
+      });
+    });
+  }
+</script>
+{% endblock %}
