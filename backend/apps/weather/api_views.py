@@ -160,3 +160,68 @@ def crawl_city(request):
     except Exception as e:
         logger.error(f'Crawl city error: {e}')
         return ApiResponse.error(f'爬取失败: {str(e)}')
+
+
+@require_http_methods(['GET'])
+def get_multi_weather_compare(request):
+    """
+    多城市天气对比查询 API
+    
+    Query params:
+        city_ids: 城市ID列表，逗号分隔 (必填，2-5个城市)
+        start_date: 开始日期 YYYY-MM-DD (必填)
+        end_date: 结束日期 YYYY-MM-DD (必填，最多7天)
+    """
+    try:
+        city_ids_str = request.GET.get('city_ids', '')
+        if not city_ids_str:
+            return ApiResponse.error('请选择城市')
+        
+        city_ids = [int(id.strip()) for id in city_ids_str.split(',') if id.strip().isdigit()]
+        if len(city_ids) < 2 or len(city_ids) > 5:
+            return ApiResponse.error('请选择2-5个城市进行对比')
+        
+        start_date = validate_date(
+            request.GET.get('start_date'),
+            '开始日期'
+        )
+        if not start_date:
+            return ApiResponse.error('请选择开始日期')
+        
+        end_date = validate_date(
+            request.GET.get('end_date'),
+            '结束日期'
+        )
+        if not end_date:
+            return ApiResponse.error('请选择结束日期')
+        
+        if end_date < start_date:
+            return ApiResponse.error('结束日期不能早于开始日期')
+        
+        if (end_date - start_date).days > 6:
+            return ApiResponse.error('对比日期范围最多7天')
+        
+        # 验证所有城市是否存在且启用
+        valid_city_ids = []
+        for city_id in city_ids:
+            city = WeatherService.get_city_by_id(city_id)
+            if not city:
+                return ApiResponse.error(f'城市ID {city_id} 不存在')
+            if not city.is_active:
+                return ApiResponse.error(f'{city.name} 暂不支持查询')
+            valid_city_ids.append(city_id)
+        
+        # 查询天气数据
+        compare_data = WeatherService.get_multi_cities_weather(valid_city_ids, start_date, end_date)
+        
+        # 记录查询日志（每个城市都记录一次）
+        for city_id in valid_city_ids:
+            WeatherService.log_query(city_id, date.today(), request)
+        
+        return ApiResponse.success(compare_data)
+        
+    except ValidationError as e:
+        return ApiResponse.error(e.message)
+    except Exception as e:
+        logger.error(f'Get multi weather compare error: {e}')
+        return ApiResponse.error('查询失败，请稍后重试')
