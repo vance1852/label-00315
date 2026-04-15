@@ -149,6 +149,55 @@ class WeatherService:
     def get_crawl_logs(page=1, page_size=20):
         """获取爬虫日志"""
         return CrawlLog.objects.all()
+    
+    @staticmethod
+    def get_multi_cities_weather(city_ids, start_date, end_date):
+        """获取多个城市指定日期范围的天气数据"""
+        weather_data = WeatherData.objects.filter(
+            city_id__in=city_ids,
+            forecast_date__gte=start_date,
+            forecast_date__lte=end_date
+        ).select_related('city').order_by('forecast_date', 'city_id')
+        
+        # 按城市和日期组织数据
+        result = {}
+        dates = []
+        current_date = start_date
+        while current_date <= end_date:
+            dates.append(current_date.strftime('%Y-%m-%d'))
+            current_date += timedelta(days=1)
+        
+        for city_id in city_ids:
+            city = WeatherService.get_city_by_id(city_id)
+            if city and city.is_active:
+                city_data = {
+                    'city_info': city.to_dict(),
+                    'weather': {}
+                }
+                for d in dates:
+                    city_data['weather'][d] = None
+                result[str(city_id)] = city_data
+        
+        for weather in weather_data:
+            date_str = weather.forecast_date.strftime('%Y-%m-%d')
+            city_id_str = str(weather.city_id)
+            if city_id_str in result:
+                result[city_id_str]['weather'][date_str] = weather.to_dict()
+        
+        return {
+            'dates': dates,
+            'cities_data': result
+        }
+    
+    @staticmethod
+    def get_top_query_cities(limit=5):
+        """获取热门查询城市TOP N"""
+        from django.db.models import Count
+        return QueryLog.objects.values(
+            'city_id', 'city__name'
+        ).annotate(
+            query_count=Count('city_id')
+        ).order_by('-query_count')[:limit]
 
 
 class CrawlerService:

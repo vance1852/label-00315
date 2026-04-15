@@ -42,7 +42,7 @@
     </div>
 </div>
 
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px;">
     <!-- Recent Queries -->
     <div class="admin-card">
         <div class="admin-card-header">
@@ -130,6 +130,33 @@
                 {% endfor %}
             </tbody>
         </table>
+    </div>
+    
+    <!-- Top Query Cities -->
+    <div class="admin-card">
+        <div class="admin-card-header">
+            <h3 class="admin-card-title">
+                <i class="bi bi-trophy me-2" style="color: #FFA502;"></i>
+                热门查询城市 TOP5
+            </h3>
+        </div>
+        <div style="padding: 12px 0;">
+            {% for city in top_cities %}
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: {% if forloop.counter == 1 %}#FFD700{% elif forloop.counter == 2 %}#C0C0C0{% elif forloop.counter == 3 %}#CD7F32{% else %}rgba(255,255,255,0.1){% endif %}; color: {% if forloop.counter <= 3 %}#1e2433{% else %}rgba(255,255,255,0.7){% endif %}; font-size: 12px; font-weight: 600;">
+                        {{ forloop.counter }}
+                    </span>
+                    <span style="color: var(--text-primary); font-weight: 500;">{{ city.city__name }}</span>
+                </div>
+                <span style="color: var(--accent); font-weight: 600;">{{ city.query_count }} 次</span>
+            </div>
+            {% empty %}
+            <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+                暂无查询数据
+            </div>
+            {% endfor %}
+        </div>
     </div>
 </div>
 
