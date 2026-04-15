@@ -42,7 +42,7 @@
     </div>
 </div>
 
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px;">
     <!-- Recent Queries -->
     <div class="admin-card">
         <div class="admin-card-header">
@@ -73,6 +73,44 @@
                 <tr>
                     <td colspan="3" style="text-align: center; padding: 40px; color: var(--text-muted);">
                         暂无查询记录
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Top Cities -->
+    <div class="admin-card">
+        <div class="admin-card-header">
+            <h3 class="admin-card-title">
+                <i class="bi bi-bar-chart me-2" style="color: #FF6B6B;"></i>
+                热门查询城市 TOP5
+            </h3>
+        </div>
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>排名</th>
+                    <th>城市</th>
+                    <th>查询次数</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for city in top_cities %}
+                <tr>
+                    <td>
+                        <span style="display: inline-block; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; background: {% if forloop.counter == 1 %}#FFD700; color: #333;{% elif forloop.counter == 2 %}#C0C0C0; color: #333;{% elif forloop.counter == 3 %}#CD7F32; color: #fff;{% else %}rgba(255,255,255,0.1);{% endif %} font-weight: 600; font-size: 12px;">
+                            {{ forloop.counter }}
+                        </span>
+                    </td>
+                    <td style="color: var(--text-primary);">{{ city.city__name }}</td>
+                    <td>{{ city.query_count }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3" style="text-align: center; padding: 40px; color: var(--text-muted);">
+                        暂无查询数据
                     </td>
                 </tr>
                 {% endfor %}
